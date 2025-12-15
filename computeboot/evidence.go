@@ -21,6 +21,7 @@ package computeboot
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
 	"errors"
@@ -50,12 +51,27 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 		return nil, err
 	}
 
+	tpmQuoteAttestor := attest.NewTPMQuoteAttestor(tpm, tpmutil.Handle(tpmCfg.AttestationKeyHandle))
+
+	tpmQuoteEvidence, err := tpmQuoteAttestor.CreateSignedEvidence(context.Background())
+
+	if err != nil {
+		return nil, fmt.Errorf("tpm quote failed: %w", err)
+	}
+
+	tpmQuoteHash := sha256.Sum256(tpmQuoteEvidence.Signature)
+	tpmQuoteHashPadded, err := ev.PadByteArrayTo64(tpmQuoteHash[:])
+
+	if err != nil {
+		return nil, errors.New("array longer than 64 bytes")
+	}
+
 	switch teeType {
 	case ev.Tdx:
 		switch tpmCfg.TPMType {
 		case GCE:
 			teeAttestor, err := attest.NewTDXTEEAttestor(
-				make([]byte, 64),
+				tpmQuoteHashPadded,
 			)
 
 			if err != nil {
@@ -78,7 +94,7 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 		case Azure:
 			teeAttestor := attest.NewAzureTDXTEEAttestorWithQuoteService(
 				tpm,
-				make([]byte, 64),
+				tpmQuoteHashPadded,
 				&attest.HTTPMetadataQuoteService{},
 			)
 
@@ -107,7 +123,7 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 		switch tpmCfg.TPMType {
 		case GCE:
 			teeAttestor, err := attest.NewSEVSNPTEEAttestor(
-				make([]byte, 64),
+				tpmQuoteHashPadded,
 			)
 
 			if err != nil {
@@ -123,7 +139,7 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 		case Azure:
 			teeAttestor := attest.NewAzureSEVSNPTEEAttestor(
 				tpm,
-				make([]byte, 64),
+				tpmQuoteHashPadded,
 			)
 
 			teeEvidencePiece, err := teeAttestor.CreateSignedEvidence(context.Background())
@@ -134,7 +150,7 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 
 			result = append(result, teeEvidencePiece)
 		case QEMU:
-			teeAttestor, err := attest.NewBareMetalSEVSNPTEEAttestor(make([]byte, 64))
+			teeAttestor, err := attest.NewBareMetalSEVSNPTEEAttestor(tpmQuoteHashPadded)
 			if err != nil {
 				return nil, err
 			}
@@ -190,6 +206,9 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 			return nil, fmt.Errorf("azure ak certificate evidence failed: %w", err)
 		}
 		result = append(result, akCertificateSignedEvidence)
+		azureCVMRuntimeAttestor := attest.NewAzureCVMRuntimeDataAttestor(tpm, tpmQuoteHashPadded)
+		azureCVMRuntimeEvidence, err := azureCVMRuntimeAttestor.CreateSignedEvidence(context.Background())
+		result = append(result, azureCVMRuntimeEvidence)
 	case QEMU:
 		// instead of attesting the AK certificate, we include the AK TPMT public area in the evidence,
 		// and verify that it matches the vTPM TPMT public area in the SEV-SNP services manifest
@@ -252,13 +271,6 @@ func collectEvidence(_ *AttestationConfig, tpmCfg *TPMConfig, tpmDevice TPMDevic
 		Signature: []byte{},
 	}
 	result = append(result, sigstoreBundle)
-
-	tpmQuoteAttestor := attest.NewTPMQuoteAttestor(tpm, tpmutil.Handle(tpmCfg.AttestationKeyHandle))
-
-	tpmQuoteEvidence, err := tpmQuoteAttestor.CreateSignedEvidence(context.Background())
-	if err != nil {
-		return nil, fmt.Errorf("tpm quote failed: %w", err)
-	}
 
 	tpmQuoteProto := ev.TPMQuoteAttestation{}
 

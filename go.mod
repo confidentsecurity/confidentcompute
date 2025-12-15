@@ -2,13 +2,6 @@ module github.com/confidentsecurity/confidentcompute
 
 go 1.25.4
 
-replace (
-	github.com/openpcc/bhttp => ../bhttp
-	github.com/openpcc/ohttp => ../ohttp
-	github.com/openpcc/openpcc => ../openpcc
-	github.com/openpcc/twoway => ../twoway
-)
-
 replace github.com/google/go-sev-guest => github.com/confidentsecurity/go-sev-guest v0.0.0-20251023021740-e3068f976a01
 
 require (
@@ -27,8 +20,8 @@ require (
 	github.com/lmittmann/tint v1.1.2
 	github.com/mattn/go-isatty v0.0.20
 	github.com/ollama/ollama v0.13.0
-	github.com/openpcc/openpcc v0.0.0-00010101000000-000000000000
-	github.com/openpcc/twoway v0.0.0-00010101000000-000000000000
+	github.com/openpcc/openpcc v0.0.79
+	github.com/openpcc/twoway v0.0.79
 	github.com/quic-go/quic-go v0.57.1
 	github.com/stretchr/testify v1.11.1
 	go.opentelemetry.io/otel v1.39.0
@@ -40,8 +33,8 @@ require (
 )
 
 require (
-	github.com/openpcc/bhttp v0.0.0-00010101000000-000000000000 // indirect
-	github.com/openpcc/ohttp v0.0.0-00010101000000-000000000000 // indirect
+	github.com/openpcc/bhttp v0.0.79 // indirect
+	github.com/openpcc/ohttp v0.0.79 // indirect
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c // indirect
 )
 
